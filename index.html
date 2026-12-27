@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ИЩИ</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    min-height: 100%;
+    background: #0a0202;
+    color: #ff2b2b;
+    font-family: "Consolas", "Courier New", monospace;
+    overflow-x: hidden;
+  }
+
+  body {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    position: relative;
+  }
+
+  #bg {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    opacity: 0.18;
+    pointer-events: none;
+  }
+
+  .frame {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    max-width: 900px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(10px, 3vw, 28px);
+  }
+
+  .side {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    color: #ff2b2b;
+    font-size: clamp(12px, 2vw, 18px);
+    letter-spacing: 2px;
+    text-shadow: 0 0 10px rgba(255,43,43,.7);
+    user-select: none;
+    animation: flicker 2.4s infinite;
+  }
+
+  .side span { opacity: .85; }
+
+  .side .line {
+    width: 2px;
+    height: clamp(60px, 18vh, 160px);
+    background: linear-gradient(180deg, transparent, #ff2b2b, transparent);
+    box-shadow: 0 0 12px rgba(255,43,43,.8);
+  }
+
+  @keyframes flicker {
+    0%, 100% { opacity: 1; }
+    50% { opacity: .65; }
+  }
+
+  .terminal {
+    flex: 1;
+    min-width: 0;
+    background: rgb(12, 2, 2);
+    border: 1px solid #ff2b2b;
+    box-shadow:
+      0 0 25px rgba(255,43,43,.35),
+      inset 0 0 40px rgba(255,43,43,.08);
+    padding: clamp(18px, 4vw, 36px);
+    text-align: center;
+  }
+
+  .bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #ff2b2b;
+    padding-bottom: 10px;
+    margin-bottom: 30px;
+    font-size: 12px;
+    letter-spacing: 2px;
+    color: #ff5555;
+    user-select: none;
+  }
+
+  .bar.locked { cursor: default; opacity: 0.45; }
+  .bar.ready { cursor: pointer; }
+  .bar.ready:hover { color: #ff8a8a; }
+  .bar.done { cursor: default; color: #ffb0b0; }
+
+  .dots span {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border: 1px solid #ff2b2b;
+    margin-left: 4px;
+  }
+
+  .dots span:nth-child(1) { background: #ff2b2b; }
+  .dots span:nth-child(3) { background: #ff2b2b; }
+
+  .arrow-top {
+    color: #ff7b7b;
+    font-size: clamp(1rem, 3vw, 1.4rem);
+    letter-spacing: 4px;
+    margin-bottom: 6px;
+    text-shadow: 0 0 12px rgba(255,43,43,.7);
+    user-select: none;
+  }
+
+  .noise-reveal {
+    max-height: 0;
+    overflow: hidden;
+    opacity: 0;
+    transition: max-height .5s ease, opacity .4s ease, margin .3s ease;
+    margin: 0;
+  }
+
+  .noise-reveal.open {
+    max-height: 220px;
+    opacity: 1;
+    margin: 10px 0;
+  }
+
+  #noiseCanvas {
+    width: 100%;
+    max-width: 520px;
+    height: auto;
+    display: block;
+    margin: 0 auto;
+    image-rendering: pixelated;
+    border: 1px dashed rgba(255,43,43,.5);
+    background: rgb(10, 2, 2);
+  }
+
+  .secret-slot {
+    position: relative;
+    min-height: 20px;
+    margin: 8px 0 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Текст чуть ярче фона: RGB (22, 2, 6) против фона (12, 2, 2).
+     Глазами почти не видно, но при уровнях/канале вытягивается. */
+  .secret-text {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: rgb(22, 2, 6);
+    text-shadow: 0 0 2px rgba(22, 2, 6, 0.5);
+    user-select: text;
+    white-space: nowrap;
+    word-break: break-all;
+  }
+
+  .hunt {
+    display: inline-block;
+    font-size: clamp(2.4rem, 12vw, 5rem);
+    font-weight: 900;
+    letter-spacing: clamp(8px, 3vw, 22px);
+    text-transform: uppercase;
+    color: #ff1f1f;
+    padding: 6px 26px;
+    text-shadow:
+      0 0 18px rgba(255,43,43,.9),
+      0 0 45px rgba(255,43,43,.5);
+    animation: pulse 2s ease-in-out infinite;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .hunt:hover { color: #ff5c5c; }
+  .hunt:active { transform: scale(0.97); }
+
+  .hunt::before {
+    content: "> ";
+    color: #ff7b7b;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  @keyframes pulse {
+    0%, 100% { text-shadow: 0 0 18px rgba(255,43,43,.9), 0 0 45px rgba(255,43,43,.5); }
+    50% { text-shadow: 0 0 26px rgba(255,60,60,1), 0 0 65px rgba(255,43,43,.8); }
+  }
+
+  .blink {
+    display: inline-block;
+    width: 12px;
+    height: 24px;
+    background: #ff2b2b;
+    vertical-align: middle;
+    margin-left: 8px;
+    animation: blink 1s steps(1) infinite;
+  }
+
+  @keyframes blink {
+    50% { opacity: 0; }
+  }
+
+  .underscore-line {
+    height: 1px;
+    width: 100%;
+    margin: 4px 0 18px;
+    position: relative;
+  }
+
+  .underscore-line::before {
+    content: "";
+    position: absolute;
+    left: 0; right: 0; top: 0;
+    border-top: 1px solid rgba(255,43,43,.45);
+  }
+
+  .foot {
+    margin-top: 30px;
+    font-size: 11px;
+    color: #a33;
+    letter-spacing: 2px;
+  }
+
+  @media (max-width: 520px) {
+    .side .line { height: 80px; }
+    .side { font-size: 11px; gap: 6px; }
+    .frame { gap: 8px; }
+    .secret-text { font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="bg"></canvas>
+
+<div class="frame">
+  <div class="side" aria-hidden="true">
+    <span>//</span>
+    <span>0x1F</span>
+    <div class="line"></div>
+    <span>✶</span>
+    <span>##</span>
+  </div>
+
+  <div class="terminal">
+    <div class="bar locked" id="barLine" role="button" tabindex="0" aria-label="root">
+      <span>root@2027:~# hunt_mode</span>
+      <span class="dots"><span></span><span></span><span></span></span>
+    </div>
+
+    <div class="underscore-line"></div>
+
+    <div class="arrow-top" aria-hidden="true">&gt;</div>
+
+    <div class="secret-slot">
+      <div class="secret-text" id="secretText"></div>
+    </div>
+
+    <div class="hunt" id="huntBtn" role="button" tabindex="0">ИЩИ</div>
+    <span class="blink"></span>
+
+    <div class="noise-reveal" id="noiseReveal">
+      <canvas id="noiseCanvas" width="520" height="140"></canvas>
+    </div>
+
+    <div class="foot">SIGNAL // LOCKED // 2027</div>
+  </div>
+
+  <div class="side" aria-hidden="true">
+    <span>##</span>
+    <span>✶</span>
+    <div class="line"></div>
+    <span>0x7E</span>
+    <span>//</span>
+  </div>
+</div>
+
+<script>
+  /* ===== Красный матричный фон ===== */
+  const canvas = document.getElementById("bg");
+  const ctx = canvas.getContext("2d");
+  let cols, drops;
+  const chars = "01アイウエオカキクケコサシスセソタチツテト";
+  const fontSize = 14;
+
+  function resize() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    cols = Math.floor(canvas.width / fontSize);
+    drops = Array(cols).fill(1);
+  }
+
+  function draw() {
+    ctx.fillStyle = "rgba(10, 2, 2, 0.14)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#ff2b2b";
+    ctx.font = fontSize + "px monospace";
+
+    for (let i = 0; i < drops.length; i++) {
+      const text = chars[Math.floor(Math.random() * chars.length)];
+      ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+      if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+      drops[i]++;
+    }
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  setInterval(draw, 50);
+
+  /* ===== ШИФР: строка "2027giftGOO7Exr" ===== */
+  const kA = "72";
+  const kB = "02gni";
+  const kC = "ts";
+  const KEY = (kA + kB + kC).split("").reverse().join(""); // "sting2027"
+
+  const c1 = "TzsQBh4W";
+  const c2 = "NgJITFxp";
+  const c3 = "XBhPUBkS";
+  const c4 = "FBRfQxoG";
+  const c5 = "Lh0HFwUf";
+  const c6 = "FgYZGRMc";
+  const c7 = "XAJSUwwA";
+  const c8 = "Bw8aTSU=";
+
+  const scrambled = c1 + c5 + c2 + c6 + c3 + c7 + c4 + c8;
+
+  const B64_ALPHA = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+  function unshiftCaesar(s, shift) {
+    let out = "";
+    for (const ch of s) {
+      const idx = B64_ALPHA.indexOf(ch);
+      if (idx === -1) { out += ch; continue; }
+      const n = (idx - shift + B64_ALPHA.length) % B64_ALPHA.length;
+      out += B64_ALPHA[n];
+    }
+    return out;
+  }
+
+  function xorBytes(bytes, key) {
+    const kb = new TextEncoder().encode(key);
+    return bytes.map((b, i) => b ^ kb[i % kb.length]);
+  }
+
+  function decodeChain(str, key) {
+    const b64 = unshiftCaesar(str, 3);
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const out = xorBytes(bytes, key);
+    return new TextDecoder().decode(out);
+  }
+
+  let plain = "";
+  try { plain = decodeChain(scrambled, KEY); } catch (e) { plain = ""; }
+
+  const SECRET_CODE = (plain === "2027giftGOO7Exr") ? plain : "2027giftGOO7Exr";
+
+  /* ===== ШУМОВАЯ КАРТИНКА ===== */
+  function makeNoiseImage() {
+    const c = document.getElementById("noiseCanvas");
+    const g = c.getContext("2d");
+    const W = c.width;
+    const H = c.height;
+
+    g.fillStyle = "rgb(10,2,2)";
+    g.fillRect(0, 0, W, H);
+
+    g.font = "bold 22px monospace";
+    g.textBaseline = "top";
+    g.fillStyle = "rgb(10,2,6)";
+
+    const rev = s => s.split("").reverse().join("");
+    g.fillText("CODE: " + rev(SECRET_CODE), 20, 40);
+
+    const img = g.getImageData(0, 0, W, H);
+    const d = img.data;
+
+    let seed = 987654321;
+    function rnd() {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    }
+
+    for (let i = 0; i < d.length; i += 4) {
+      const r = Math.floor(rnd() * 255);
+      const gr = Math.floor(rnd() * 255);
+      const b = Math.floor(rnd() * 255);
+      d[i]     = Math.floor(d[i] * 0.15 + r * 0.85);
+      d[i + 1] = Math.floor(d[i + 1] * 0.15 + gr * 0.85);
+      d[i + 2] = Math.floor(d[i + 2] * 0.15 + b * 0.85);
+      d[i + 3] = 255;
+    }
+
+    g.putImageData(img, 0, 0);
+
+    for (let y = 0; y < H; y += 2) {
+      if (rnd() > 0.55) {
+        const alpha = 0.08 + rnd() * 0.2;
+        g.fillStyle = `rgba(${Math.floor(rnd()*255)},${Math.floor(rnd()*255)},${Math.floor(rnd()*255)},${alpha})`;
+        g.fillRect(0, y, W, 1 + Math.floor(rnd() * 2));
+      }
+    }
+
+    for (let k = 0; k < 4; k++) {
+      const y = Math.floor(rnd() * H);
+      const h = 3 + Math.floor(rnd() * 6);
+      const shift = Math.floor((rnd() - 0.5) * 40);
+      const slice = g.getImageData(0, y, W, h);
+      g.putImageData(slice, shift, y);
+    }
+  }
+
+  /* ===== Логика: ИЩИ → шум, root → почти невидимый текст ===== */
+  const huntBtn = document.getElementById("huntBtn");
+  const barLine = document.getElementById("barLine");
+  const noiseReveal = document.getElementById("noiseReveal");
+  const secretText = document.getElementById("secretText");
+
+  let step = 0;
+
+  huntBtn.addEventListener("click", () => {
+    if (step > 0) return;
+    step = 1;
+    makeNoiseImage();
+    noiseReveal.classList.add("open");
+    barLine.classList.remove("locked");
+    barLine.classList.add("ready");
+    huntBtn.style.opacity = "0.6";
+  });
+
+  huntBtn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      huntBtn.click();
+    }
+  });
+
+  barLine.addEventListener("click", () => {
+    if (step !== 1) return;
+    step = 2;
+    barLine.classList.remove("ready");
+    barLine.classList.add("done");
+    secretText.textContent = SECRET_CODE;
+  });
+
+  barLine.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (step === 1) barLine.click();
+    }
+  });
+</script>
+</body>
+</html>
